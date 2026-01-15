@@ -1,0 +1,151 @@
+задача 3.1 техническое задание
+
+HTTP метод: POST
+URL: /api.demoqa.com/v1/auth/register
+
+Наименование
+Тип
+Обязательность
+Ограничения/описание
+first_name
+string
+да
+имя, минимум 2 символа, только буквы
+last_name
+string
+да
+фамилия, минимум 2 символа, только буквы
+username
+string
+да
+имя пользователя. минимум 2 символа, может включать в себя цифры, буквы
+password
+string
+да
+пароль, должен содержать как минимум один не алфавитно-цифровой символ, одну цифру ('0'-'9'), одну заглавную букву ('A'-'Z'), одну строчную букву ('a'-'z'), один специальный символ. Пароль должен быть длиной не менее восьми символов
+captcha_token
+string
+да
+токен, полученный от сервиса капчи например, recaptcha_v3_token или hcaptcha_response
+
+
+3. успешный ответ (200 ОК)
+
+{
+  "success": true,
+  "message": "User registered successfully.",
+  "userId": "uuid-string",
+  "username": "ivan",
+  "timestamp": "2024-01-15T10:30:00Z"
+}
+
+4. Ответы с ошибками
+
+4.1. 400 Bad Request
+Причины:
+Не пройдена валидация пароля
+Неверный формат данных
+Отсутствуют обязательные поля
+
+{
+  "success": false,
+  "error": "VALIDATION_ERROR",
+  "message": "Passwords must have at least one non-alphanumeric character, one digit (0-9), one uppercase ('A'-'Z'), one lowercase ('a'-'z'), one special character and Password must be eight characters or longer.",
+  "field": "password",
+  "timestamp": "2024-01-15T10:30:00Z"
+}
+
+4.2. 409 Conflict
+Причина: Username уже занят
+
+{
+  "success": false,
+  "error": "USER_EXISTS",
+  "message": "User exists!",
+  "field": "username",
+  "timestamp": "2024-01-15T10:30:00Z"
+}
+
+4.3. 400 Bad Request - Не пройдена капча
+Причина: Неверный или отсутствующий токен reCAPTCHA
+
+{
+  "success": false,
+  "error": "CAPTCHA_REQUIRED",
+  "message": "Please verify reCaptcha to register!",
+  "timestamp": "2024-01-15T10:30:00Z"
+}
+
+5. Примеры запросов/ответов
+1: успешный запрос
+
+POST /api.demoqa.com/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "firstName": "Ivan",
+  "lastName": "Ivanov",
+  "username": "ivan_user",
+  "password": "SecurePass123!",
+  "recaptchaToken": "03AGdBq24ABCDEF..."
+}
+
+ответ
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "success": true,
+  "message": "User registered successfully.",
+  "userId": "550e8400-e29b-41d4-a716-446655440000",
+  "username": "ivan_user",
+  "timestamp": "2024-01-15T10:30:00Z"
+}
+
+2: ошибка валидации пароля
+{
+  "firstName": "Ivan",
+  "lastName": "Ivanov",
+  "username": "ivan",
+  "password": "weak",
+  "recaptchaToken": "03AGdBq24ABCDEF..."
+}
+
+ответ
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{
+  "success": false,
+  "error": "VALIDATION_ERROR",
+  "message": "Passwords must have at least one non-alphanumeric character, one digit (0-9), one uppercase ('A'-'Z'), one lowercase ('a'-'z'), one special character and Password must be eight characters or longer.",
+  "field": "password",
+  "timestamp": "2024-01-15T10:30:00Z"
+}
+
+3 пользователь уже существует
+POST /api/register HTTP/1.1
+Host: demoqa.com
+Content-Type: application/json
+Content-Length: 138
+
+{
+  "firstName": "Ivan",
+  "lastName": "Ivanovic",
+  "username": "Ivan",
+  "password": "SecurePass123!",
+  "recaptchaToken": "03AGdBq27XYZ789..."
+}
+
+ответ
+HTTP/1.1 409 Conflict
+Content-Type: application/json
+Date: Mon, 15 Jan 2024 10:35:00 GMT
+
+{
+  "success": false,
+  "error": "USER_EXISTS",
+  "message": "User exists!",
+  "field": "username",
+  "timestamp": "2024-01-15T10:35:00Z"
+}

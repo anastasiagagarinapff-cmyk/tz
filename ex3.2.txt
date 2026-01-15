@@ -1,0 +1,119 @@
+задача 3.2
+
+получение и парсинг запроса
+1.1. принять POST-запрос на /api/auth/register
+1.2. проверить Content-Type: должен быть application/json
+1.3. парсить JSON тело запроса
+1.4. Извлечь поля:
+    - first_name
+    - last_name  
+    - username
+    - password
+    - recaptcha_token
+
+базовая валидация полей
+2.1. проверить наличие ВСЕХ обязательных полей:
+    - если отсутствует любое поле → возврат 400 с ошибкой "Field [field_name] is required"
+2.2. проверить типы данных каждого поля:
+    - все поля должны быть строками (string)
+    - если тип не соответствует → возврат 400 с ошибкой "Field [field_name] must be a string"
+2.3. проверить минимальную длину строк:
+    - first_name: min 2 символа
+    - last_name: min 2 символа
+    - username: min 2 символа
+    - password: min 8 символов
+    - recaptcha_token: min 10 символов
+    - Если не соответствует → возврат 400
+
+валидация формата данных
+3.1. Валидация first_name:
+    - Регулярное выражение: ^[A-Za-zА-Яа-я\s]+$
+    - Только буквы и пробелы
+    - Если не соответствует → возврат 400 с ошибкой "First name contains invalid characters"
+3.2. Валидация last_name (аналогично first_name)
+3.3. Валидация username:
+    - Регулярное выражение: ^[A-Za-z0-9_]+$
+    - Только латинские буквы, цифры и нижнее подчеркивание
+    - Проверить max 30 символов
+    - Если не соответствует → возврат 400 с ошибкой "Username format is invalid"
+3.4. Валидация password (СЛОЖНАЯ ПРОВЕРКА):
+    3.4.1. Длина ≥ 8 символов
+    3.4.2. Содержит минимум одну цифру (0-9)
+          - Регулярка: (?=.*[0-9])
+    3.4.3. Содержит минимум одну заглавную букву (A-Z)
+          - Регулярка: (?=.*[A-Z])
+    3.4.4. Содержит минимум одну строчную букву (a-z)  
+          - Регулярка: (?=.*[a-z])
+    3.4.5. Содержит минимум один специальный символ (!@#$%^&*)
+          - Регулярка: (?=.*[!@#$%^&*])
+    3.4.6. Если любое условие не выполняется → возврат 400 с ТОЧНЫМ текстом ошибки:
+          "Passwords must have at least one non alphanumeric character, one digit ('0'-'9'), one uppercase ('A'-'Z'), one lowercase ('a'-'z'), one special character and Password must be eight characters or longer."
+
+проверка recaptcha
+4.1. Отправить POST-запрос к Google reCAPTCHA API:
+    - URL: https://www.google.com/recaptcha/api/siteverify
+    - Параметры: ключ, response (recaptcha_token)
+4.2. Получить ответ от Google:
+    - success: true/false
+    - score: (для v3)
+    - action: (для v3)
+ 4.3. Обработка результата:
+    - Если success == false → возврат 400 с ошибкой "Please verify reCaptcha to register!"
+    - Если score < 0.5 (для v3) → возврат 400 с предупреждением
+
+Проверка уникальности username
+5.1. Выполнить запрос к БД:
+    SELECT COUNT(*) FROM users WHERE username = :username
+5.2. Обработка результата:
+    - Если count > 0 → возврат 409 с ошибкой "User exists!"
+    - Если БД недоступна → возврат 500 "Database error"
+
+подготовка данных для сознанеия
+6.1. Хеширование пароля:
+    - Использовать bcrypt/scrypt/Argon2
+    - Соль: автоматическая генерация
+    - Стоимость (cost): 12
+6.2. Генерация user_id:
+    - UUID v4 или автоинкремент (в зависимости от БД)
+6.3. Подготовка объекта пользователя:
+    {
+        user_id: "uuid-генерация",
+        first_name: "Ivan",
+        last_name: "Ivanov",
+        username: "ivan_user",
+        password_hash: "$2b$12$...",
+        created_at: CURRENT_TIMESTAMP,
+        updated_at: CURRENT_TIMESTAMP,
+        is_active: true,
+        email_verified: false,
+        registration_ip: "192.168.1.1"
+    }
+
+сохранение в базу данных
+7.1. Начать транзакцию
+7.2. Вставка основной записи:
+    INSERT INTO users (...) VALUES (...)
+7.3. Создание начального профиля:
+    INSERT INTO user_profiles (user_id) VALUES (:user_id)
+7.4. Логирование события регистрации:
+    INSERT INTO audit_logs (user_id, action, ip_address) 
+    VALUES (:user_id, 'REGISTRATION', :ip)
+7.5. Фиксация транзакции:
+    - Если успешно → COMMIT
+    - Если ошибка → ROLLBACK → возврат 500 "Registration failed"
+
+отправка ответа
+8.1. Подготовка успешного ответа:
+    HTTP Status: 201 Created
+    Content-Type: application/json
+    Body: {
+        "success": true,
+        "message": "User Registered Successfully.",
+        "user_id": "generated-uuid",
+        "username": "ivan_user",
+        "timestamp": "2024-01-15T10:30:00Z"
+    }
+
+8.2. Дополнительные действия (асинхронно):
+    8.2.1. Создание сессии/токена (если auto-login)
+    8.2.2. Аналитика/отчетность
